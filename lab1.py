@@ -1,6 +1,9 @@
 from dataclasses import dataclass
 from enum import Enum, auto
-from typing import List, Optional, Tuple
+from typing import List, Tuple
+
+from lab1.errors.InvalidExpressionError import InvalidExpressionError
+from lab1.types.ParseError import ParseError
 
 
 class TokenType(Enum):
@@ -18,11 +21,6 @@ class Token:
     value: str
     pos: int
 
-
-@dataclass(frozen=True)
-class ParseError:
-    message: str
-    pos: int
 
 
 _ALLOWED_FUNCS = {"sin", "cos", "tan", "sqrt", "log"}
@@ -100,8 +98,6 @@ def parse(tokens: List[Token]) -> List[ParseError]:
     state = State.EXPECT_OPERAND
     paren_depth = 0
 
-    prev_token: Optional[Token] = None
-
     i = 0
     while i < len(tokens):
         t = tokens[i]
@@ -118,6 +114,8 @@ def parse(tokens: List[Token]) -> List[ParseError]:
 
             elif t.type == TokenType.FUNC:
                 state = State.AFTER_FUNC
+                i += 1
+                continue
 
             elif t.type == TokenType.LPAREN:
                 paren_depth += 1
@@ -132,8 +130,6 @@ def parse(tokens: List[Token]) -> List[ParseError]:
             if t.type != TokenType.LPAREN:
                 errors.append(ParseError("After function name '(' expected", t.pos))
                 state = State.EXPECT_OPERAND
-                prev_token = t
-                i += 1
                 continue
 
             paren_depth += 1
@@ -161,7 +157,6 @@ def parse(tokens: List[Token]) -> List[ParseError]:
             else:
                 errors.append(ParseError("Operator expected", t.pos))
 
-        prev_token = t
         i += 1
 
     if state != State.EXPECT_OPERATOR:
@@ -173,30 +168,20 @@ def parse(tokens: List[Token]) -> List[ParseError]:
     return errors
 
 
-def analyze(expr: str) -> List[ParseError]:
+def analyze(expr: str) -> Tuple[List[Token], List[ParseError]]:
     tokens, lex_errors = tokenize(expr)
     syn_errors = parse(tokens)
-    return lex_errors + syn_errors
+    return tokens, lex_errors + syn_errors
 
 
-def main():
-    expressions = [
-        "-3+12c**d/e-d*f2/cd**(a+2.2*4)",
-        "-(b+c)+func1((1a*baa+1bj_ko2*(j-e))",
-        "a+b2*0-nm",
-        "g2*(b-17.3)))+(6-cos(5)))",
-        "-(215.01+312.2)*b+(1+c"
-    ]
-
-    for expr in expressions:
-        print(f"\nExpression: {expr}")
-        errors = analyze(expr)
-        if not errors:
-            print("✔ No errors")
-        else:
-            for e in errors:
-                print(f"✖ Error at pos {e.pos}: {e.message}")
+def validate_expression(expr: str) -> Tuple[bool, List[ParseError], List[Token]]:
+    tokens, errors = analyze(expr)
+    return len(errors) == 0, errors, tokens
 
 
-if __name__ == "__main__":
-    main()
+
+def ensure_valid_expression(expr: str) -> List[Token]:
+    ok, errors, tokens = validate_expression(expr)
+    if not ok:
+        raise InvalidExpressionError(errors)
+    return tokens
