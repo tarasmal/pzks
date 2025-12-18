@@ -83,10 +83,10 @@ def parse(tokens: List[Token]) -> List[ParseError]:
     while i < len(tokens):
         t = tokens[i]
 
-        # ---------- EXPECT OPERAND ----------
+
         if state == State.EXPECT_OPERAND:
             if t.type == TokenType.OP and t.value == "-":
-                # unary minus
+
                 if i + 1 < len(tokens) and tokens[i + 1].type in {
                     TokenType.NUMBER,
                     TokenType.IDENT,
